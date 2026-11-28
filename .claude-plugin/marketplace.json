@@ -1,6 +1,6 @@
 {
   "name": "x-scout",
-  "description": "x-scout: let agents read posts, search X and browse profiles",
+  "description": "Read-only X (Twitter) MCP server, agent skill, and CLI that reads posts, threads, articles, and profiles without login and searches X via xAI Grok for Claude, ChatGPT, Claude Code, Codex, and Cursor.",
   "owner": {
     "name": "x-scout contributors"
   },
@@ -8,7 +8,7 @@
     {
       "name": "x-scout",
       "source": "./",
-      "description": "X (Twitter) for AI agents: read posts, search topics and browse profiles without login."
+      "description": "Read-only X (Twitter) MCP server, agent skill, and CLI that reads posts, threads, articles, and profiles without login and searches X via xAI Grok for Claude, ChatGPT, Claude Code, Codex, and Cursor."
     }
   ]
 }
