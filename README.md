@@ -23,6 +23,14 @@ LLM Knowledge Bases
 
 It exposes three tools—`x_read`, `x_search`, and `x_audit`—and is strictly read-only: it never logs in to X and never likes, follows, replies, or posts. Reading tweets and profiles is free, needs no API key, and goes through public readers (FxTwitter, vxTwitter) and X's embed endpoint. Search uses your xAI API key so Grok finds the links and `x-scout` loads the original posts.
 
+## How it works
+
+Reading posts, threads, and profiles doesn't touch Grok at all. Search is a different problem: wiring Claude straight to X's official API produces terrible search results, while Grok—whatever its limits elsewhere—has native, multi-round access to X. `x-scout` splits the job so Grok filters the noise and Claude reads the actual posts.
+
+When your assistant runs a search, `x-scout` calls xAI's Responses API (running Grok 4.5 to 4.7 at low reasoning effort) with Grok's built-in `x_search` tool. Grok starts with the core terms, looks at what comes back, and adapts its follow-up queries across up to five tool turns—using X search operators (Top or Latest), semantic search, user lookups, or thread pulls—and stops as soon as new hits start repeating old ones. It is prompted to favor detailed original posts, X Articles, first-hand accounts, and independent takes over news recaps, translations, and copied summaries.
+
+Crucially, Grok only returns the links it picked, never a summary. `x-scout` then fetches up to 10 of those original posts in parallel through public readers within 8 seconds, giving Claude the author's uncut text along with the author, date, view count, and link rather than a Grok paraphrase.
+
 ## Install
 
 Requires Node.js 18 or newer.
@@ -81,14 +89,23 @@ npx skills add JunJayDev/x-scout -g
 
 ## Turn on X search
 
-Reading posts, threads, articles, and profiles works right away with no key. To turn on `x_search`, create an xAI API key at [console.x.ai](https://console.x.ai) (xAI bills about $5 per 1,000 fetched posts, plus tokens):
+Reading posts, threads, and profiles works without Grok. To enable search, connect `x-scout` to Grok using either an official xAI API key from [console.x.ai](https://console.x.ai) (xAI charges roughly $5 per 1,000 fetched posts, plus token usage) or a relay / reverse proxy that serves Grok over xAI's Responses API with the `x_search` tool enabled.
+
+With an official xAI key, save it and test the connection:
 
 ```bash
 npx -y github:JunJayDev/x-scout setup
 npx -y github:JunJayDev/x-scout doctor
 ```
 
-If you deployed a remote connector to Cloudflare, run `npx -y github:JunJayDev/x-scout deploy` again afterwards to send the key to your server.
+With a relay or reverse proxy, pass `--base-url` (and add `--model <name>` if your endpoint serves a model other than `grok-4.7`):
+
+```bash
+npx -y github:JunJayDev/x-scout setup --base-url https://your-relay.example/v1
+npx -y github:JunJayDev/x-scout doctor
+```
+
+If you deployed a remote connector, run `npx -y github:JunJayDev/x-scout deploy` again to push the configuration to it.
 
 ## CLI
 
