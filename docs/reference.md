@@ -16,7 +16,7 @@ Recommended installation path by client:
 <details>
 <summary>Claude Code</summary>
 
-Install the plugin (bundles skill and MCP server, prompts for an optional xAI key and stores it in the system keychain):
+Install the plugin (bundles skill and MCP server; prompts for two optional values, your Grok endpoint (a reverse proxy's base URL, empty for xAI's API) and its key, and stores both in the system keychain):
 
 ```bash
 /plugin install x-scout --marketplace JunJayDev/x-scout
