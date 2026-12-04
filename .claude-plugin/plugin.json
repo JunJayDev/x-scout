@@ -21,7 +21,7 @@
       "type": "string",
       "title": "Grok endpoint (optional)",
       "description": "Base URL of your Grok reverse proxy, for example one in front of the Grok in your X subscription, such as https://your-proxy.example/v1. Leave empty to use xAI's API.",
-      "sensitive": false,
+      "sensitive": true,
       "required": false
     },
     "xai_api_key": {
