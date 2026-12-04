@@ -185,6 +185,31 @@ function fxError(res, what) {
   if (code === 401) return `${what} is private or unavailable`;
   return `FxTwitter error ${code || "network"}${msg ? `: ${msg}` : ""}`;
 }
+async function fxPage(ctx, path, params) {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fxGet(ctx, path, params);
+    if (res.status === 204 || !fxFailed(res)) return res;
+    const code = res.data && res.data.code || res.status;
+    if ([400, 401, 403].includes(code) || attempt >= FX_PAGE_TRIES) return res;
+    const wait = Math.min(FX_RETRY_MAX_MS, (ctx.retryDelayMs ?? 2e3) * 1.6 ** (attempt - 1));
+    if (Date.now() + wait >= (ctx.deadline ?? Infinity)) return res;
+    await sleep(wait);
+  }
+}
+async function fxWalk(ctx, path, query, take, cursor) {
+  const seen = new Set(cursor ? [cursor] : []);
+  for (let page = 0; page < FX_PAGE_LIMIT; page++) {
+    if (page > 0 || seen.size) await sleep(ctx.pageGapMs ?? FX_PAGE_GAP_MS);
+    const res = await fxPage(ctx, path, { ...query(), cursor });
+    if (res.status === 204) return null;
+    if (fxFailed(res)) return res;
+    if (!take(res.data)) return null;
+    cursor = res.data.cursor && res.data.cursor.bottom;
+    if (!cursor || seen.has(cursor)) return null;
+    seen.add(cursor);
+  }
+  return null;
+}
 function isoFromEpoch(seconds) {
   return new Date(seconds * 1e3).toISOString().replace(".000Z", "Z");
 }
@@ -325,31 +350,30 @@ function threadOf(data, mainId) {
 async function readPostFx(ctx, target, opts) {
   const lang = opts.translateTo || void 0;
   if (opts.mode === "replies") {
+    const path2 = `/2/conversation/${target.id}`;
+    const query = () => ({ ranking_mode: opts.ranking, lang });
+    const first = await fxGet(ctx, path2, query());
+    if (fxFailed(first)) throw new Error(fxError(first, "post"));
     const replies = [];
-    let repliesError;
-    let first = null;
-    let cursor;
-    for (let page = 0; page < 5 && replies.length < opts.maxReplies; page++) {
-      const res2 = await fxGet(ctx, `/2/conversation/${target.id}`, { ranking_mode: opts.ranking, cursor, lang });
-      if (fxFailed(res2)) {
-        if (page === 0) throw new Error(fxError(res2, "post"));
-        repliesError = fxError(res2, "replies");
-        break;
+    const take = (data) => {
+      const page = data.replies || [];
+      for (const r of page) {
+        const p = normPost(r);
+        if (p) replies.push(p);
       }
-      first = first || res2.data;
-      for (const r of res2.data.replies || []) replies.push(normPost(r));
-      cursor = res2.data.cursor && res2.data.cursor.bottom;
-      if (!cursor) break;
-    }
+      return page.length > 0 && replies.length < opts.maxReplies;
+    };
+    const next = first.data.cursor && first.data.cursor.bottom;
+    const failed = take(first.data) && next ? await fxWalk(ctx, path2, query, take, next) : null;
     return {
       ...prune({
         kind: "post",
-        post: normPost(first.status),
-        thread: threadOf(first, target.id),
+        post: normPost(first.data.status),
+        thread: threadOf(first.data, target.id),
         replies_ranking: opts.ranking,
-        replies_error: repliesError
+        replies_error: failed ? fxError(failed, "replies") : void 0
       }),
-      replies: replies.filter(Boolean).slice(0, opts.maxReplies)
+      replies: replies.slice(0, opts.maxReplies)
     };
   }
   const path = opts.mode === "thread" ? `/2/thread/${target.id}` : `/2/status/${target.id}`;
@@ -366,29 +390,31 @@ async function readProfileFx(ctx, target, opts) {
   if (fxFailed(res) || !res.data.user) throw new Error(fxError(res, `profile @${target.handle}`));
   const out = { kind: "profile", profile: normUser(res.data.user) };
   if (opts.profilePosts > 0) {
+    const want = opts.profilePosts;
     const posts = [];
-    let cursor;
-    for (let page = 0; page < 5 && posts.length < opts.profilePosts; page++) {
-      const r = await fxGet(ctx, `/2/profile/${encodeURIComponent(target.handle)}/statuses`, {
-        count: Math.min(100, opts.profilePosts - posts.length),
-        cursor,
-        with_replies: opts.profileReplies ? "1" : void 0,
-        lang: opts.translateTo || void 0
-      });
-      if (r.status === 204) break;
-      if (fxFailed(r)) {
-        out.posts_error = fxError(r, "timeline");
-        break;
-      }
-      for (const p of r.data.results || []) {
-        if (p && p.type === "thread" && Array.isArray(p.statuses)) p.statuses.forEach((x) => posts.push(normPost(x)));
-        else posts.push(normPost(p));
-      }
-      cursor = r.data.cursor && r.data.cursor.bottom;
-      if (!cursor) break;
-    }
     const seen = /* @__PURE__ */ new Set();
-    out.recent_posts = posts.filter((p) => p && !(p.id && seen.has(p.id)) && (p.id ? seen.add(p.id) : true)).slice(0, opts.profilePosts);
+    const add = (s) => {
+      const p = normPost(s);
+      if (!p || p.id && seen.has(p.id)) return;
+      if (p.id) seen.add(p.id);
+      posts.push(p);
+    };
+    const take = (data) => {
+      const page = data.results || [];
+      for (const p of page) {
+        if (p && p.type === "thread" && Array.isArray(p.statuses)) p.statuses.forEach(add);
+        else add(p);
+      }
+      return page.length > 0 && posts.length < want;
+    };
+    const query = () => ({
+      count: Math.min(100, want - posts.length),
+      with_replies: opts.profileReplies ? "1" : void 0,
+      lang: opts.translateTo || void 0
+    });
+    const failed = await fxWalk(ctx, `/2/profile/${encodeURIComponent(target.handle)}/statuses`, query, take);
+    if (failed) out.posts_error = fxError(failed, "timeline");
+    out.recent_posts = posts.slice(0, want);
   }
   return out;
 }
@@ -561,7 +587,7 @@ function parseReadArgs(raw) {
     mode,
     maxReplies: clampInt(raw.max_replies, 20, 1, 100, "max_replies"),
     ranking: raw.reply_ranking === "recency" ? "recency" : "likes",
-    profilePosts: clampInt(raw.profile_posts, 20, 0, 100, "profile_posts"),
+    profilePosts: clampInt(raw.profile_posts, 20, 0, PROFILE_POSTS_MAX, "profile_posts"),
     profileReplies: raw.profile_include_replies === true,
     translateTo: raw.translate_to ? String(raw.translate_to).trim().toLowerCase() : "",
     source: raw.source === void 0 || raw.source === null || raw.source === "" ? "auto" : String(raw.source)
@@ -597,7 +623,7 @@ async function runRead(raw, ctx) {
   }
   return { mode: opts.mode, items };
 }
-var FX_BASE, VX_BASE, SYND_BASE, READ_SOURCES, ARTICLE_MAX_CHARS, X_HOSTS, RESERVED_PATHS, POST_READERS, PROFILE_READERS, readPost, readProfile;
+var FX_BASE, VX_BASE, SYND_BASE, READ_SOURCES, ARTICLE_MAX_CHARS, PROFILE_POSTS_MAX, X_HOSTS, RESERVED_PATHS, FX_PAGE_LIMIT, FX_PAGE_TRIES, FX_RETRY_MAX_MS, FX_PAGE_GAP_MS, POST_READERS, PROFILE_READERS, readPost, readProfile;
 var init_read = __esm({
   "src/read.js"() {
     init_util();
@@ -606,6 +632,7 @@ var init_read = __esm({
     SYND_BASE = "https://cdn.syndication.twimg.com";
     READ_SOURCES = ["fxtwitter", "vxtwitter", "syndication"];
     ARTICLE_MAX_CHARS = 4e4;
+    PROFILE_POSTS_MAX = 1e3;
     X_HOSTS = /* @__PURE__ */ new Set([
       "x.com",
       "twitter.com",
@@ -637,6 +664,10 @@ var init_read = __esm({
       "privacy",
       "jobs"
     ]);
+    FX_PAGE_LIMIT = 250;
+    FX_PAGE_TRIES = 6;
+    FX_RETRY_MAX_MS = 2e4;
+    FX_PAGE_GAP_MS = 500;
     POST_READERS = { fxtwitter: readPostFx, vxtwitter: readPostVx, syndication: readPostSynd };
     PROFILE_READERS = { fxtwitter: readProfileFx, vxtwitter: readProfileVx };
     readPost = (ctx, target, opts) => readWithFallback(POST_READERS, ctx, target, readOptions(opts));
@@ -1395,7 +1426,7 @@ var init_mcp = __esm({
           mode: { type: "string", enum: ["post", "thread", "replies"], default: "post", description: "For posts: the post, the author's thread, or thread + replies." },
           max_replies: { type: "integer", minimum: 1, maximum: 100, default: 20, description: "Replies per post in mode=replies." },
           reply_ranking: { type: "string", enum: ["likes", "recency"], default: "likes" },
-          profile_posts: { type: "integer", minimum: 0, maximum: 100, default: 20, description: "Recent posts for profiles; 0 for bio and counts only." },
+          profile_posts: { type: "integer", minimum: 0, maximum: PROFILE_POSTS_MAX, default: 20, description: "Recent posts for profiles; 0 for bio and counts only. Each 20 posts take about a second." },
           profile_include_replies: { type: "boolean", default: false, description: "Include the account's replies in profile posts." },
           translate_to: { type: "string", description: "Optional language code (zh, ja, en...) to attach a translation." },
           source: { type: "string", enum: ["auto", "fxtwitter", "vxtwitter", "syndication"], default: "auto", description: "Leave as auto. Force one only for debugging." },

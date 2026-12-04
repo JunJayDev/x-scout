@@ -7,13 +7,14 @@
 // They are tried in that order. Every item says which source answered and what a fallback
 // could not provide.
 
-import { InputError, clampInt, getJson, mapLimit, prune, withQuery } from "./util.js";
+import { InputError, clampInt, getJson, mapLimit, prune, sleep, withQuery } from "./util.js";
 
 const FX_BASE = "https://api.fxtwitter.com";
 const VX_BASE = "https://api.vxtwitter.com";
 const SYND_BASE = "https://cdn.syndication.twimg.com";
 export const READ_SOURCES = ["fxtwitter", "vxtwitter", "syndication"];
 const ARTICLE_MAX_CHARS = 40000;
+export const PROFILE_POSTS_MAX = 1000;
 
 const X_HOSTS = new Set([
   "x.com", "twitter.com", "fxtwitter.com", "fixupx.com", "vxtwitter.com", "fixvx.com",
@@ -71,6 +72,45 @@ function fxError(res, what) {
   if (code === 404) return `${what} not found (deleted, or the id/handle is wrong)`;
   if (code === 401) return `${what} is private or unavailable`;
   return `FxTwitter error ${code || "network"}${msg ? `: ${msg}` : ""}`;
+}
+
+// Timelines and reply lists come in pages of about 20, each naming the next at data.cursor.bottom.
+const FX_PAGE_LIMIT = 250;      // safety cap: no list is walked past this many pages
+const FX_PAGE_TRIES = 6;        // FxTwitter answers some pages 404 or 5xx, then serves them when asked again
+const FX_RETRY_MAX_MS = 20000;
+const FX_PAGE_GAP_MS = 500;     // pause between pages, so long walks do not trip FxTwitter's limits
+
+/** One page, asked again with growing waits while the failure may pass (404, 429, 5xx, network). */
+async function fxPage(ctx, path, params) {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fxGet(ctx, path, params);
+    if (res.status === 204 || !fxFailed(res)) return res;
+    const code = (res.data && res.data.code) || res.status;
+    if ([400, 401, 403].includes(code) || attempt >= FX_PAGE_TRIES) return res;
+    const wait = Math.min(FX_RETRY_MAX_MS, (ctx.retryDelayMs ?? 2000) * 1.6 ** (attempt - 1));
+    if (Date.now() + wait >= (ctx.deadline ?? Infinity)) return res;
+    await sleep(wait);
+  }
+}
+
+/**
+ * Walk pages from `cursor` (none: the first page). take(data) keeps a page's items and returns
+ * whether to go on (false once enough are kept or the page is empty). Ends at a missing or repeated
+ * cursor and at FX_PAGE_LIMIT. Returns the response of a page that failed after its retries, else null.
+ */
+async function fxWalk(ctx, path, query, take, cursor) {
+  const seen = new Set(cursor ? [cursor] : []);
+  for (let page = 0; page < FX_PAGE_LIMIT; page++) {
+    if (page > 0 || seen.size) await sleep(ctx.pageGapMs ?? FX_PAGE_GAP_MS);
+    const res = await fxPage(ctx, path, { ...query(), cursor });
+    if (res.status === 204) return null;
+    if (fxFailed(res)) return res;
+    if (!take(res.data)) return null;
+    cursor = res.data.cursor && res.data.cursor.bottom;
+    if (!cursor || seen.has(cursor)) return null;
+    seen.add(cursor);
+  }
+  return null;
 }
 
 function isoFromEpoch(seconds) {
@@ -203,31 +243,31 @@ function threadOf(data, mainId) {
 async function readPostFx(ctx, target, opts) {
   const lang = opts.translateTo || undefined;
   if (opts.mode === "replies") {
+    const path = `/2/conversation/${target.id}`;
+    const query = () => ({ ranking_mode: opts.ranking, lang });
+    // A missing post is common, so the first page is not asked again at length.
+    const first = await fxGet(ctx, path, query());
+    if (fxFailed(first)) throw new Error(fxError(first, "post"));
     const replies = [];
-    let repliesError;
-    let first = null;
-    let cursor;
-    for (let page = 0; page < 5 && replies.length < opts.maxReplies; page++) {
-      const res = await fxGet(ctx, `/2/conversation/${target.id}`, { ranking_mode: opts.ranking, cursor, lang });
-      if (fxFailed(res)) {
-        if (page === 0) throw new Error(fxError(res, "post"));
-        repliesError = fxError(res, "replies");
-        break;
+    const take = (data) => {
+      const page = data.replies || [];
+      for (const r of page) {
+        const p = normPost(r);
+        if (p) replies.push(p);
       }
-      first = first || res.data;
-      for (const r of res.data.replies || []) replies.push(normPost(r));
-      cursor = res.data.cursor && res.data.cursor.bottom;
-      if (!cursor) break;
-    }
+      return page.length > 0 && replies.length < opts.maxReplies;
+    };
+    const next = first.data.cursor && first.data.cursor.bottom;
+    const failed = take(first.data) && next ? await fxWalk(ctx, path, query, take, next) : null;
     return {
       ...prune({
         kind: "post",
-        post: normPost(first.status),
-        thread: threadOf(first, target.id),
+        post: normPost(first.data.status),
+        thread: threadOf(first.data, target.id),
         replies_ranking: opts.ranking,
-        replies_error: repliesError,
+        replies_error: failed ? fxError(failed, "replies") : undefined,
       }),
-      replies: replies.filter(Boolean).slice(0, opts.maxReplies),
+      replies: replies.slice(0, opts.maxReplies),
     };
   }
   const path = opts.mode === "thread" ? `/2/thread/${target.id}` : `/2/status/${target.id}`;
@@ -245,30 +285,32 @@ async function readProfileFx(ctx, target, opts) {
   if (fxFailed(res) || !res.data.user) throw new Error(fxError(res, `profile @${target.handle}`));
   const out = { kind: "profile", profile: normUser(res.data.user) };
   if (opts.profilePosts > 0) {
+    const want = opts.profilePosts;
     const posts = [];
-    let cursor;
-    for (let page = 0; page < 5 && posts.length < opts.profilePosts; page++) {
-      const r = await fxGet(ctx, `/2/profile/${encodeURIComponent(target.handle)}/statuses`, {
-        count: Math.min(100, opts.profilePosts - posts.length),
-        cursor,
-        with_replies: opts.profileReplies ? "1" : undefined,
-        lang: opts.translateTo || undefined,
-      });
-      if (r.status === 204) break;
-      if (fxFailed(r)) {
-        out.posts_error = fxError(r, "timeline");
-        break;
-      }
-      for (const p of r.data.results || []) {
-        if (p && p.type === "thread" && Array.isArray(p.statuses)) p.statuses.forEach((x) => posts.push(normPost(x)));
-        else posts.push(normPost(p));
-      }
-      cursor = r.data.cursor && r.data.cursor.bottom;
-      if (!cursor) break;
-    }
-    // A pinned post appears first and again in its place.
     const seen = new Set();
-    out.recent_posts = posts.filter((p) => p && !(p.id && seen.has(p.id)) && (p.id ? seen.add(p.id) : true)).slice(0, opts.profilePosts);
+    // A pinned post appears first and again in its place: the first copy is kept.
+    const add = (s) => {
+      const p = normPost(s);
+      if (!p || (p.id && seen.has(p.id))) return;
+      if (p.id) seen.add(p.id);
+      posts.push(p);
+    };
+    const take = (data) => {
+      const page = data.results || [];
+      for (const p of page) {
+        if (p && p.type === "thread" && Array.isArray(p.statuses)) p.statuses.forEach(add);
+        else add(p);
+      }
+      return page.length > 0 && posts.length < want;
+    };
+    const query = () => ({
+      count: Math.min(100, want - posts.length),
+      with_replies: opts.profileReplies ? "1" : undefined,
+      lang: opts.translateTo || undefined,
+    });
+    const failed = await fxWalk(ctx, `/2/profile/${encodeURIComponent(target.handle)}/statuses`, query, take);
+    if (failed) out.posts_error = fxError(failed, "timeline");
+    out.recent_posts = posts.slice(0, want);
   }
   return out;
 }
@@ -477,7 +519,7 @@ export function parseReadArgs(raw) {
     mode,
     maxReplies: clampInt(raw.max_replies, 20, 1, 100, "max_replies"),
     ranking: raw.reply_ranking === "recency" ? "recency" : "likes",
-    profilePosts: clampInt(raw.profile_posts, 20, 0, 100, "profile_posts"),
+    profilePosts: clampInt(raw.profile_posts, 20, 0, PROFILE_POSTS_MAX, "profile_posts"),
     profileReplies: raw.profile_include_replies === true,
     translateTo: raw.translate_to ? String(raw.translate_to).trim().toLowerCase() : "",
     source: raw.source === undefined || raw.source === null || raw.source === "" ? "auto" : String(raw.source),

@@ -26,7 +26,7 @@ this skill's folder (Node 18+, no package install).
 | analyze an account, when asked | `x_audit` with `account: "@handle"` | `audit @handle` |
 
 - `x_read` accepts 1-10 post links, IDs, profile URLs or @handles per call. Batch independent links.
-- Profiles include 20 recent posts by default. Change `profile_posts` / `--posts` up to 100;
+- Profiles include 20 recent posts by default. Change `profile_posts` / `--posts` up to 1000 (about a second per 20);
   use `profile_include_replies: true` / `--with-replies` to include the account's replies.
 - Reading profiles and posts needs no key. Search needs Grok: `x-scout setup` connects a Grok
   reverse proxy (base URL and key) or an xAI API key, which xAI bills per use. Without it, use

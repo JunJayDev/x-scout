@@ -9,7 +9,10 @@ First release.
   community note, translation and the full body of X Articles; author threads; replies with
   paging; profiles with recent posts. Falls back from FxTwitter to vxTwitter to X's embed
   endpoint and says what the fallback could not provide. Posts carry the author's avatar
-  (`author_avatar`) and profiles theirs (`avatar`) when the source gives one.
+  (`author_avatar`) and profiles theirs (`avatar`) when the source gives one. Profile timelines
+  (up to 1000 posts) and reply lists are walked page by page until the requested count, the
+  end of the list, or a repeated cursor; a page FxTwitter fails (404, 429, 5xx, network) is
+  asked again with growing waits, and a page that never answers keeps what came before.
 - `x_search`: 1-5 queries through xAI's `x_search` tool, merged by post. Returns search
   originals by default: Grok returns links only, then public readers load up to 10 posts
   under one 8-second read budget. Supported Grok models use low reasoning effort.

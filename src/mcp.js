@@ -1,7 +1,7 @@
 // MCP over JSON-RPC, independent of transport. stdio.js and http.js feed messages in here.
 
 import { InputError, ConfigError, VERSION } from "./util.js";
-import { runRead } from "./read.js";
+import { PROFILE_POSTS_MAX, runRead } from "./read.js";
 import { runAudit } from "./signals.js";
 import { runSearch, searchProvider } from "./search.js";
 import { renderAudit, renderRead } from "./render.js";
@@ -40,7 +40,7 @@ export const X_READ_TOOL = {
       mode: { type: "string", enum: ["post", "thread", "replies"], default: "post", description: "For posts: the post, the author's thread, or thread + replies." },
       max_replies: { type: "integer", minimum: 1, maximum: 100, default: 20, description: "Replies per post in mode=replies." },
       reply_ranking: { type: "string", enum: ["likes", "recency"], default: "likes" },
-      profile_posts: { type: "integer", minimum: 0, maximum: 100, default: 20, description: "Recent posts for profiles; 0 for bio and counts only." },
+      profile_posts: { type: "integer", minimum: 0, maximum: PROFILE_POSTS_MAX, default: 20, description: "Recent posts for profiles; 0 for bio and counts only. Each 20 posts take about a second." },
       profile_include_replies: { type: "boolean", default: false, description: "Include the account's replies in profile posts." },
       translate_to: { type: "string", description: "Optional language code (zh, ja, en...) to attach a translation." },
       source: { type: "string", enum: ["auto", "fxtwitter", "vxtwitter", "syndication"], default: "auto", description: "Leave as auto. Force one only for debugging." },

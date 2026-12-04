@@ -194,7 +194,7 @@ LLM Knowledge Bases
 
 | Tool | Capabilities | Key |
 |---|---|---|
-| `x_read` | 1-10 post URLs, IDs, profile URLs or @handles. Mode: `post`, `thread`, `replies`. Profiles with up to 100 recent posts. Optional translation. | None |
+| `x_read` | 1-10 post URLs, IDs, profile URLs or @handles. Mode: `post`, `thread`, `replies`. Profiles with up to 1000 recent posts. Optional translation. | None |
 | `x_search` | 1-5 queries; Grok finds links and public readers supply original text, authors and dates. Inclusive dates, up to 20 allowed or excluded handles, image/video understanding, 6 results by default, at most 10 across all queries. Loads originals within an 8-second read budget; `verify: false` returns model snippets instead. | `XAI_API_KEY` |
 | `x_audit` | Reads an account's last 10-100 posts: cadence, mix, median and p90 views, likes per 1k followers, save and talk ratios, link-out share, breakout multiplier, top posts by views and by saves, X's "About this account", hints. | None |
 
@@ -221,7 +221,9 @@ The [skill](../skills/x-scout/SKILL.md) starts with the user's request:
    when needed for the user's task.
 
 For profiles, `x_read` returns the bio, counts and 20 recent posts by default. Set
-`profile_posts: 0` (CLI `--posts 0`) for just the bio and counts, or choose up to 100 posts.
+`profile_posts: 0` (CLI `--posts 0`) for just the bio and counts, or choose up to 1000 posts.
+Timelines come in pages of about 20 posts, about a second each; a page FxTwitter fails is asked
+again with growing waits before the read gives up and returns what it has with `posts_error`.
 
 Search asks Grok for links only, then loads original posts in parallel (up to 10, with a
 shared 8-second reading budget). Supported Grok models use low reasoning effort to avoid
