@@ -7,7 +7,7 @@
 你可以直接交给 Agent 自动安装：对它说「按 https://github.com/JunJayDev/x-scout/blob/main/INSTALL.md 安装 x-scout」。
 
 按客户端选择安装路径：
-- **Claude Code**：安装插件，包含工具与 skill，自动管理可选的 xAI key。
+- **Claude Code**：安装插件，工具和 skill 一起装上。
 - **Codex**：添加 MCP 服务器运行工具，通过插件市场安装 skill。
 - **Cursor、VS Code、Claude Desktop 及其他 MCP 客户端**：配置 stdio MCP 服务器。
 - **claude.ai、ChatGPT 与手机端**：一条命令部署远程 Cloudflare Worker。
@@ -16,7 +16,7 @@
 <details>
 <summary>Claude Code</summary>
 
-安装插件（打包 skill 与 MCP 服务器，提示输入可选的 xAI key 并存入系统钥匙串）：
+安装插件（打包 skill 与 MCP 服务器；会提示填两项可选值：Grok 地址（反代的 base URL，留空就用 xAI 官方 API）和它的 key，两项都存进系统钥匙串）：
 
 ```bash
 /plugin install x-scout --marketplace JunJayDev/x-scout
@@ -72,7 +72,7 @@ codex plugin marketplace add JunJayDev/x-scout
 }
 ```
 
-开启搜索时，在 `x-scout` 配置内加入 `"env": {"XAI_API_KEY": "xai-..."}`。
+开启搜索时，在 `x-scout` 配置内加入 `"env": {"XAI_API_KEY": "..."}`；用 Grok 反代的，再加 `"XAI_API_BASE": "https://your-proxy.example/v1"`。
 
 </details>
 
@@ -111,7 +111,7 @@ codex plugin marketplace add JunJayDev/x-scout
 }
 ```
 
-开启搜索时，在配置内加入 `"env": {"XAI_API_KEY": "xai-..."}`。需要 Node 18 或更新版本。
+开启搜索时，在配置内加入 `"env": {"XAI_API_KEY": "..."}`；用 Grok 反代的，再加 `"XAI_API_BASE": "https://your-proxy.example/v1"`。需要 Node 18 或更新版本。
 
 </details>
 
@@ -142,17 +142,19 @@ npx -y github:JunJayDev/x-scout deploy
 
 ### 开启搜索
 
-读取和审查账号开箱即用。如需开启语义搜索：
+读取和审查账号开箱即用。搜索要接 Grok，两种方式任选：
 
-1. 在 [console.x.ai](https://console.x.ai) 申请 API key。
-2. 保存 key 并检查：
+- 一个架在你自己的 Grok 前面的反代（比如 X 订阅里带的 Grok），对外提供 xAI 的 Responses API 和 `x_search` 工具；
+- 在 [console.x.ai](https://console.x.ai) 申请的 API key。
+
+保存并检查：
 
 ```bash
-npx -y github:JunJayDev/x-scout setup      # 保存到 ~/.config/x-scout/config.env（权限 600）
+npx -y github:JunJayDev/x-scout setup      # 先问反代地址（回车用 xAI 官方 API），再问 key；保存到 ~/.config/x-scout/config.env（权限 600）
 npx -y github:JunJayDev/x-scout doctor     # 检查 key 与各读取数据源
 ```
 
-也可以在环境中设置 `XAI_API_KEY`。重新运行 `deploy` 会将密钥同步至远程 Worker。
+也可以在环境中设置 `XAI_API_KEY`（用反代的再设 `XAI_API_BASE`）。重新运行 `deploy` 会将这些设置同步至远程 Worker。
 
 未配置 key 时，读取与账号审查功能依然可用，skill 会自动回退到网络搜索（`site:x.com ...`）配合 `x_read`。
 

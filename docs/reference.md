@@ -72,7 +72,7 @@ Add to `~/.cursor/mcp.json`:
 }
 ```
 
-To enable search in Cursor, add `"env": {"XAI_API_KEY": "xai-..."}` inside the `x-scout` block.
+To enable search in Cursor, add `"env": {"XAI_API_KEY": "..."}` inside the `x-scout` block, plus `"XAI_API_BASE": "https://your-proxy.example/v1"` for a Grok reverse proxy.
 
 </details>
 
@@ -111,7 +111,7 @@ Standard configuration for clients supporting stdio MCP (command `npx`, argument
 }
 ```
 
-To enable search, add `"env": {"XAI_API_KEY": "xai-..."}` inside the server entry. Requires Node 18 or newer.
+To enable search, add `"env": {"XAI_API_KEY": "..."}` inside the server entry, plus `"XAI_API_BASE": "https://your-proxy.example/v1"` for a Grok reverse proxy. Requires Node 18 or newer.
 
 </details>
 
