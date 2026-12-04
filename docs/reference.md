@@ -142,17 +142,19 @@ Copy [`skills/x-scout/`](../skills/x-scout/) into your agent's skills directory 
 
 ### Turn on search
 
-Reading and auditing operate without configuration. To turn on semantic search:
+Reading and auditing operate without configuration. Search runs on Grok, through either:
 
-1. Obtain an API key from [console.x.ai](https://console.x.ai).
-2. Save and test credentials:
+- a reverse proxy in front of your own Grok (for example the Grok in your X subscription) that speaks xAI's Responses API with the `x_search` tool, or
+- an API key from [console.x.ai](https://console.x.ai).
+
+Save and test:
 
 ```bash
-npx -y github:JunJayDev/x-scout setup      # saves to ~/.config/x-scout/config.env (mode 600)
-npx -y github:JunJayDev/x-scout doctor     # tests key and read sources
+npx -y github:JunJayDev/x-scout setup      # asks for the proxy URL (Enter for xAI's API) and the key; saves to ~/.config/x-scout/config.env (mode 600)
+npx -y github:JunJayDev/x-scout doctor     # tests the key and read sources
 ```
 
-Alternatively, set `XAI_API_KEY` in your environment. Run `deploy` again to sync the key to your remote worker.
+Alternatively, set `XAI_API_KEY` (and `XAI_API_BASE` for a proxy) in your environment. Run `deploy` again to sync the key to your remote worker.
 
 Without a key, reading and auditing remain fully functional, and the skill falls back to web searches (`site:x.com ...`) followed by `x_read`.
 

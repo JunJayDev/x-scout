@@ -61,6 +61,6 @@ export async function doctor(env, out, { configFile } = {}) {
       }, out);
     }
   } else {
-    out(`off   x_search: no XAI_API_KEY. Run: x-scout setup${configFile ? ` (saves to ${configFile})` : ""}`);
+    out(`off   x_search: not connected to Grok. Run: x-scout setup (your Grok reverse proxy's URL and key, or an xAI API key)${configFile ? `; saves to ${configFile}` : ""}`);
   }
 }

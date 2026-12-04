@@ -211,6 +211,6 @@ Done. Your connector URL (the token in it is the password; keep it private):
 claude.ai (web, desktop, phone): add a custom connector with this URL; no sign-in needed.
 ChatGPT: in developer mode, create a connector with this URL and no authentication.
 Claude Code: claude mcp add --transport http x-scout ${url}/mcp --header "Authorization: Bearer ${token}"
-${xaiKey ? `x_search is on${secrets.XAI_API_BASE ? ` via ${new URL(secrets.XAI_API_BASE).host}` : ""}.` : "x_search is off (no XAI_API_KEY). Turn it on: x-scout setup, then deploy again."}
+${xaiKey ? `x_search is on${secrets.XAI_API_BASE ? ` via ${new URL(secrets.XAI_API_BASE).host}` : ""}.` : "x_search is off (not connected to Grok). Turn it on: x-scout setup, then deploy again."}
 New token: x-scout deploy --rotate · Test again: x-scout deploy --check`);
 }

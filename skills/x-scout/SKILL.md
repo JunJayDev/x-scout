@@ -28,9 +28,9 @@ this skill's folder (Node 18+, no package install).
 - `x_read` accepts 1-10 post links, IDs, profile URLs or @handles per call. Batch independent links.
 - Profiles include 20 recent posts by default. Change `profile_posts` / `--posts` up to 100;
   use `profile_include_replies: true` / `--with-replies` to include the account's replies.
-- Reading profiles and posts needs no key. Search needs `XAI_API_KEY` (or `x-scout setup`)
-  and incurs xAI API charges. Without a key, use web search with `site:x.com` if available,
-  or browse known profiles with `x_read`.
+- Reading profiles and posts needs no key. Search needs Grok: `x-scout setup` connects a Grok
+  reverse proxy (base URL and key) or an xAI API key, which xAI bills per use. Without it, use
+  web search with `site:x.com` if available, or browse known profiles with `x_read`.
 - Fill only `targets` to read or `queries` to search; other parameters are optional.
 - Default text keeps content, links and counts. Use `format: "json"` / `--json` for full metadata.
 

@@ -26,6 +26,7 @@ test("config file: written 0600, read back, env wins", () => {
   assert.equal(loadEnv(env).XAI_API_KEY, "xai-file");
   assert.equal(loadEnv({ ...env, XAI_API_KEY: "xai-env" }).XAI_API_KEY, "xai-env");
   assert.equal(loadEnv({ ...env, XAI_API_KEY: "${user_config.xai_api_key}" }).XAI_API_KEY, "xai-file");
+  assert.equal(loadEnv({ ...env, XAI_API_BASE: "${user_config.grok_base_url}" }).XAI_API_BASE, undefined);
   writeConfigValue("XAI_API_KEY", null, env);
   assert.equal(readFileSync(path, "utf8").trim(), "");
 });
@@ -46,7 +47,7 @@ test("read and audit through the CLI with the fake network", async (t) => {
     out = "";
     await main(["audit", "@dana", "--posts", "50"], (s) => (out += s));
     assert.match(out, /originals: 14 \(.*\) · median views/);
-    await assert.rejects(main(["search", "a", "b"], () => {}), /needs an xAI API key/);
+    await assert.rejects(main(["search", "a", "b"], () => {}), /needs Grok/);
     await assert.rejects(main(["frobnicate"], () => {}), /unknown command/);
     out = "";
     await main(["--version"], (s) => (out += s));

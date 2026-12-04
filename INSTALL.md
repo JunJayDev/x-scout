@@ -16,16 +16,22 @@ Requirements: Node 18 or newer (`node --version`). No other install.
 
 ## 2. Search key (optional; ask the human)
 
-Reading and auditing work now. Searching needs an xAI API key. Ask: "Do you want X search?
-It needs an xAI API key from https://console.x.ai; xAI bills about $5 per 1,000 posts it
-fetches." If they give you a key, save it without echoing it:
+Reading and auditing work now. Searching runs on Grok. Ask: "Do you want X search? It needs
+Grok: a reverse proxy in front of your own Grok (for example the one in your X subscription)
+that speaks xAI's Responses API, or an xAI API key from https://console.x.ai (xAI bills about
+$5 per 1,000 posts it fetches)." Save what they give you without echoing the key.
+
+A Grok reverse proxy (add `--model <name>` if its model is not `grok-4.7`):
+
+```bash
+printf '%s' "$KEY" | npx -y github:JunJayDev/x-scout setup --base-url https://their-proxy.example/v1
+```
+
+An xAI API key:
 
 ```bash
 printf '%s' "$KEY" | npx -y github:JunJayDev/x-scout setup
 ```
-
-If they use an endpoint that speaks xAI's API instead of xAI itself, add `--base-url <url>`
-(and `--model <name>` if its model is not `grok-4.7`).
 
 Never write the key into the repository, a chat log or a command line that is saved in history.
 

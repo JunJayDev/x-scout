@@ -3,7 +3,7 @@
 
 import { ConfigError, InputError, SearchError, VERSION, makeContext } from "./util.js";
 import { callTool, listTools } from "./mcp.js";
-import { configPath, loadEnv, writeConfigValue } from "./config.js";
+import { configPath, loadEnv, readConfigFile, writeConfigValue } from "./config.js";
 import { searchProvider } from "./search.js";
 
 const HELP = `x-scout ${VERSION}: read, search and judge X (Twitter) from any agent
@@ -16,12 +16,12 @@ Usage
   x-scout search "<query>" ["<query>"...] [--from YYYY-MM-DD] [--to YYYY-MM-DD]
       [--handle h]... [--exclude h]... [--max N] [--images] [--videos] [--no-verify]
                                       original posts by default; --no-verify returns model snippets
-                                      needs XAI_API_KEY (x-scout setup)
+                                      needs Grok (x-scout setup)
   x-scout audit <@handle|url> [--posts N]
   x-scout mcp                         run as a local MCP server (stdio)
   x-scout setup [--base-url URL] [--model M]
-                                      save your xAI API key (prompt, or stdin); --base-url
-                                      for an endpoint that speaks xAI's API
+                                      connect search to Grok: your Grok reverse proxy's
+                                      URL and key, or an xAI API key (prompts; key on stdin)
   x-scout doctor                      check keys and every X source
   x-scout deploy [options]            put a remote MCP server on Cloudflare Workers
                                       (see: x-scout deploy --help)
@@ -68,6 +68,12 @@ async function readStdin() {
   const chunks = [];
   for await (const c of process.stdin) chunks.push(c);
   return Buffer.concat(chunks).toString("utf8").trim();
+}
+
+async function promptLine(question) {
+  const { createInterface } = await import("node:readline");
+  const rl = createInterface({ input: process.stdin, output: process.stderr, terminal: true });
+  return new Promise((resolve) => rl.question(question, (answer) => { rl.close(); resolve(answer.trim()); }));
 }
 
 async function promptHidden(question) {
@@ -135,13 +141,20 @@ export async function main(argv = process.argv.slice(2), out = (s) => process.st
     }
     case "setup": {
       const { flags } = parseArgv(rest);
-      const base = flags["base-url"];
-      if (base !== undefined && base !== "" && !/^https:\/\/[^\s/]+/.test(base)) throw new InputError("--base-url must be an https:// URL, such as https://api.x.ai/v1");
+      const saved = readConfigFile(configPath()).XAI_API_BASE || "";
+      let base = flags["base-url"];
+      // Search runs on Grok: usually a reverse proxy in front of the Grok in your X subscription,
+      // otherwise xAI's own API. Ask for the proxy first; Enter keeps the saved one or uses xAI.
+      if (base === undefined && process.stdin.isTTY) {
+        base = (await promptLine(`Grok endpoint: base URL of your Grok reverse proxy${saved ? ` (Enter keeps ${saved})` : ", or Enter for xAI's API"}: `)) || undefined;
+      }
+      if (base !== undefined && base !== "" && !/^https:\/\/[^\s/]+/.test(base)) throw new InputError("--base-url must be an https:// URL, such as https://your-proxy.example/v1");
+      const endpoint = base !== undefined ? base : saved;
       const key = process.stdin.isTTY
-        ? await promptHidden("xAI API key (https://console.x.ai; empty to skip x_search): ")
+        ? await promptHidden(endpoint ? `API key for ${new URL(endpoint).host} (empty to skip x_search): ` : "xAI API key from https://console.x.ai (empty to skip x_search): ")
         : await readStdin();
       if (!key) return out(`No key saved. x_read and x_audit work without one.`);
-      if (!base && !/^xai-[A-Za-z0-9_-]{10,}$/.test(key)) process.stderr.write("warning: xAI keys usually start with 'xai-'\n");
+      if (!endpoint && !/^xai-[A-Za-z0-9_-]{10,}$/.test(key)) process.stderr.write("warning: xAI keys usually start with 'xai-'\n");
       const path = writeConfigValue("XAI_API_KEY", key);
       // --base-url "" and --model "" remove a saved value.
       if (base !== undefined) writeConfigValue("XAI_API_BASE", base);
@@ -159,7 +172,7 @@ export async function main(argv = process.argv.slice(2), out = (s) => process.st
     }
     case "tools": {
       const ctx = makeContext(loadEnv());
-      return out(listTools(ctx).map((t) => `${t.name}: ${t.title}`).join("\n") + (searchProvider(ctx.env) ? "" : "\n(x_search: set XAI_API_KEY)"));
+      return out(listTools(ctx).map((t) => `${t.name}: ${t.title}`).join("\n") + (searchProvider(ctx.env) ? "" : "\n(x_search: connect Grok with x-scout setup)"));
     }
     default:
       throw new InputError(`unknown command: ${cmd}. Run x-scout --help`);

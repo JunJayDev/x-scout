@@ -17,10 +17,17 @@
     "name": "x-scout contributors"
   },
   "userConfig": {
+    "grok_base_url": {
+      "type": "string",
+      "title": "Grok endpoint (optional)",
+      "description": "Base URL of your Grok reverse proxy, for example one in front of the Grok in your X subscription, such as https://your-proxy.example/v1. Leave empty to use xAI's API.",
+      "sensitive": false,
+      "required": false
+    },
     "xai_api_key": {
       "type": "string",
-      "title": "xAI API key (optional)",
-      "description": "Turns on x_search. Get one at https://console.x.ai. Leave empty to read and audit only; you can also run `x-scout setup` later.",
+      "title": "Grok API key (optional)",
+      "description": "Key for your Grok reverse proxy, or an xAI API key from https://console.x.ai. Turns on x_search; leave empty to read and audit only. You can also run `x-scout setup` later.",
       "sensitive": true,
       "required": false
     }
@@ -33,7 +40,8 @@
         "mcp"
       ],
       "env": {
-        "XAI_API_KEY": "${user_config.xai_api_key}"
+        "XAI_API_KEY": "${user_config.xai_api_key}",
+        "XAI_API_BASE": "${user_config.grok_base_url}"
       }
     }
   }

@@ -73,7 +73,7 @@ test("tools/call: text by default, json on request, errors as isError", async ()
   const bad = await call("x_read", { targets: [] });
   assert.equal(bad.json.result.isError, true);
   const off = await call("x_search", { queries: ["a", "b"] });
-  assert.match(off.json.result.content[0].text, /needs an xAI API key/);
+  assert.match(off.json.result.content[0].text, /needs Grok/);
   const unknown = await call("x_nope", {});
   assert.equal(unknown.json.error.code, -32602);
 });
