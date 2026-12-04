@@ -2,23 +2,21 @@
 
 English | [简体中文](./README.zh-CN.md) · [Reference](./docs/reference.md) · [Agent Skill](./skills/x-scout/SKILL.md) · [Install for Agents](./INSTALL.md)
 
-X blocks direct access from most AI assistants—when tested on 2026-12-04, the web fetchers built into Claude, ChatGPT, and Perplexity were all refused when opening an X post link that loaded normally in an ordinary browser. Your assistant cannot open an X link on its own, and standard web search misses what people on X are saying about something that launched an hour ago.
-
 `x-scout` is a read-only X (Twitter) MCP server, Claude Code plugin, agent skill, and CLI for **Claude chat** (claude.ai, desktop, and phone), **ChatGPT**, **Claude Code**, **Codex**, **Cursor**, **VS Code**, and other MCP clients.
 
 **Works in Claude chat and on your phone, not just in coding agents:** The author uses `x-scout` every day in regular Claude chat. One command (`npx -y github:JunJayDev/x-scout deploy`) puts your own server on Cloudflare's free plan. Add the custom connector once on claude.ai (or in ChatGPT developer mode) and it shows up in the Claude phone app too—so you can paste an X link into Claude on your phone and it reads the post on the spot.
 
-- **Read tweets without login *(works right after install, no key or Grok needed)*** — paste any X link and your assistant opens the full post, thread, replies, or long-form X Article.
+- **Read tweets without login *(works right after install, no key or Grok needed)*** — paste any X link and your agent opens the full post, thread, replies, or long-form X Article.
 - **"What has @handle posted this week?" *(works right after install, no key or Grok needed)*** — reads any profile's bio and recent posts (up to 1,000), or runs an account audit covering follower reach, posting pace, and top posts when asked.
 - **"What are people on X saying about this morning's launch?" *(one-time Grok connection)*** — searches X across multiple rounds through Grok and pulls the original posts with each author's full text, date, view count, and link. Until Grok is connected, the agent skill falls back to searching the web for `site:x.com` links and reading what it finds with `x_read`.
 
 ## Why pair Grok with public readers?
 
-Searching X through X's official API from Claude produces weak results. Grok can search X natively across several rounds, yet asking Grok directly only gives you Grok's paraphrase. The core idea of `x-scout` is to split the job: Grok finds and selects the relevant posts and hands back only their links, and `x-scout` loads the authors' actual posts for Claude or your assistant to read.
+Searching X through X's official API from Claude produces weak results. Grok can search X natively across several rounds, yet asking Grok directly only gives you Grok's paraphrase. The core idea of `x-scout` is to split the job: Grok finds and selects the relevant posts and hands back only their links, and `x-scout` loads the authors' actual posts for Claude or any other agent to read.
 
-| Method | How X is searched | What your assistant gets |
+| Method | How X is searched | What your agent gets |
 |---|---|---|
-| Assistant web search / official X API | Single web or keyword query | Poor recall; misses active threads and recent posts |
+| Built-in web search / official X API | Single web or keyword query | Poor recall; misses active threads and recent posts |
 | Asking Grok directly | Multi-round native X search | Grok's paraphrase rather than the authors' own words |
 | **`x-scout`** | Grok picks the links + public readers fetch the posts | **Each author's full original text**, date, views, and link |
 
@@ -120,7 +118,6 @@ What has @jack posted recently?
     - [grok2api](https://github.com/chenyme/grok2api) — signs in with Grok OAuth or a `grok.com` session cookie and serves `/v1/responses`. Its notes mention that `grok-4.5` ignores search tools, so keep `x-scout`'s default `grok-4.7`.
   - **A relay service:** Someone else runs the proxy and gives you a base URL and key, routing your searches through their server (`x-scout`'s author uses a relay).
 - **Local vs. public address:** `setup` accepts plain `http://` only for addresses on your own computer (`localhost`, `127.0.0.1`), which serves Claude Code, Codex, Cursor, and the Claude desktop app on that machine. Any other address must use `https://`. Because the Cloudflare connector for claude.ai, the phone apps, and ChatGPT runs on Cloudflare and cannot reach your computer, search there requires a public `https://` proxy address; when your endpoint is local, `deploy` leaves search off on the remote server and tells you.
-- **Risk:** xAI's [Terms of Service](https://x.ai/legal/terms-of-service) and [Acceptable Use Policy](https://x.ai/legal/acceptable-use-policy) forbid sharing account credentials and accessing its services through unauthorized automated means, and allow xAI to suspend an account at its sole discretion. Neither document names reverse proxies, so running one is your own call and your own risk. The official xAI API key carries no such risk.
 
 ### Save and test your search connection
 

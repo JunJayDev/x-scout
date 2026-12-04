@@ -2,23 +2,21 @@
 
 [English](./README.md) | 简体中文 · [参考文档](./docs/reference.zh-CN.md) · [Agent Skill](./skills/x-scout/SKILL.md) · [Agent 安装指南](./INSTALL.md)
 
-X 屏蔽了大多数 AI 助手的直接访问——在 2026-12-04 的实测中，普通浏览器能正常打开的 X 帖子链接，用 Claude、ChatGPT 和 Perplexity 内置的网页抓取工具打开时全部遭到拒绝。你的 AI 助手无法自己打开 X 链接，而常规网页搜索又查不到一小时前刚发布的新东西在 X 上引发了哪些讨论。
-
 `x-scout` 是一个只读的 X (Twitter) MCP Server、Claude Code 插件、Agent Skill 和 CLI 工具，支持 **Claude 聊天**（claude.ai 网页版、桌面端与手机端）、**ChatGPT**、**Claude Code**、**Codex**、**Cursor**、**VS Code** 以及其他 MCP 客户端。
 
 **不仅支持编程 Agent，在日常 Claude 聊天和手机上同样可用：** 作者每天都在日常 Claude 聊天里使用 `x-scout`。只需一行命令（`npx -y github:JunJayDev/x-scout deploy`），就能在 Cloudflare 免费套餐上部署一套你自己的服务。在 claude.ai（或 ChatGPT 开发者模式）里添加一次自定义连接器，它就会自动出现在 Claude 手机应用中——在手机上把 X 链接粘贴给 Claude，当场就能读出帖子内容。
 
-- **免登录读推文 *(安装即用，无需配置密钥或 Grok)*** — 粘贴任意 X 链接，助手就能打开完整的单条帖子、连载长推（Thread）、评论回复或 X 长文（X Article）。
+- **免登录读推文 *(安装即用，无需配置密钥或 Grok)*** — 粘贴任意 X 链接，agent 就能打开完整的单条帖子、连载长推（Thread）、评论回复或 X 长文（X Article）。
 - **“@某人 这周发了什么？” *(安装即用，无需配置密钥或 Grok)*** — 读取任意账号的个人简介与近期动态（最多 1,000 条）；你也可以让它评估账号表现，分析粉丝触达情况、发帖节奏与热门帖子。
 - **“对于今天早上的新品发布，X 上都在聊什么？” *(需一次性连接 Grok)*** — 通过 Grok 在 X 上执行多轮搜索，拉取原帖并附上每位作者的完整正文、发布时间、浏览量和原链接。在连接 Grok 之前，Agent Skill 会退而通过网页搜索查找 `site:x.com` 链接，再用 `x_read` 读取找到的帖子。
 
 ## 为什么要把 Grok 和公开阅读器结合起来？
 
-从 Claude 调用 X 官方 API 搜索 X，拿到的结果往往很差。Grok 虽然具备原生的多轮 X 搜索能力，但直接向 Grok 提问，得到的只是它转述后的二手总结。`x-scout` 的核心思路是将两步分工：让 Grok 负责检索、筛选相关帖子并只返回链接，再由 `x-scout` 加载作者发布的真实原帖，交给 Claude 或你的 AI 助手直接阅读。
+从 Claude 调用 X 官方 API 搜索 X，拿到的结果往往很差。Grok 虽然具备原生的多轮 X 搜索能力，但直接向 Grok 提问，得到的只是它转述后的二手总结。`x-scout` 的核心思路是将两步分工：让 Grok 负责检索、筛选相关帖子并只返回链接，再由 `x-scout` 加载作者发布的真实原帖，交给 Claude 或其他 agent 直接阅读。
 
-| 方式 | 如何搜索 X | AI 助手拿到的内容 |
+| 方式 | 如何搜索 X | agent 拿到的内容 |
 |---|---|---|
-| 助手自带网页搜索 / X 官方 API | 单次网页或关键词查询 | 召回率低，容易遗漏活跃讨论串和最新帖子 |
+| 自带的网页搜索 / X 官方 API | 单次网页或关键词查询 | 召回率低，容易遗漏活跃讨论串和最新帖子 |
 | 直接询问 Grok | 多轮原生 X 搜索 | Grok 转述的摘要，而非作者原话 |
 | **`x-scout`** | Grok 筛选链接 + 公开阅读器抓取原帖 | **每位作者的完整原帖正文**、发布时间、浏览量及链接 |
 
@@ -120,7 +118,6 @@ What has @jack posted recently?
     - [grok2api](https://github.com/chenyme/grok2api) — 通过 Grok OAuth 或 `grok.com` 会话 Cookie 登录，并提供 `/v1/responses` 接口。其说明文档提到 `grok-4.5` 会忽略搜索工具，因此请保持 `x-scout` 默认的 `grok-4.7`。
   - **中转服务（Relay）：** 由他人运行代理并提供 Base URL 和密钥，将你的搜索请求经由对方的服务器转发（`x-scout` 的作者本人使用的就是中转服务）。
 - **本地地址与公网地址：** `setup` 仅对本机地址（`localhost`、`127.0.0.1`）接受明文 `http://`，可用于服务同一台电脑上的 Claude Code、Codex、Cursor 和 Claude 桌面端。其他任何地址都必须使用 `https://`。由于供 claude.ai、手机应用和 ChatGPT 使用的 Cloudflare 连接器运行在 Cloudflare 上，无法访问你的本地电脑，在这些平台上使用搜索功能必须具备公网 `https://` 代理地址；当你的接口地址为本地地址时，`deploy` 会在远程服务上保持搜索功能关闭并提示你。
-- **风险：** xAI 的[服务条款](https://x.ai/legal/terms-of-service)与[可接受使用政策](https://x.ai/legal/acceptable-use-policy)禁止共享账号凭证以及通过未经授权的自动化手段访问其服务，并允许 xAI 自行决定暂停账号。这两份文件都没有直接提到反向代理，所以是否启用代理由你自己判断，风险自负。官方 xAI API 密钥则没有此类风险。
 
 ### 保存并测试搜索连接
 
