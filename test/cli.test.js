@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main, parseArgv } from "../src/cli.js";
-import { loadEnv, readConfigFile, writeConfigValue } from "../src/config.js";
+import { isAllowedApiBase, isLoopbackUrl, loadEnv, readConfigFile, writeConfigValue } from "../src/config.js";
 import { ENV, makeFetch } from "./fake.js";
 
 test("argv parsing", () => {
@@ -76,4 +76,16 @@ test("CLI: one query returns originals by default and --no-verify returns snippe
   } finally {
     process.env = saved;
   }
+});
+
+test("Grok endpoint: https anywhere, plain http only on this machine", () => {
+  for (const ok of ["https://your-proxy.example/v1", "http://127.0.0.1:8317/v1", "http://localhost:8317/v1", "http://[::1]:8317/v1"]) {
+    assert.equal(isAllowedApiBase(ok), true, ok);
+  }
+  for (const bad of ["http://your-proxy.example/v1", "http://192.168.1.5:8317/v1", "ftp://127.0.0.1/v1", "127.0.0.1:8317/v1", "https://"]) {
+    assert.equal(isAllowedApiBase(bad), false, bad);
+  }
+  assert.equal(isLoopbackUrl("https://127.0.0.1/v1"), true);
+  assert.equal(isLoopbackUrl("https://api.x.ai/v1"), false);
+  assert.equal(isLoopbackUrl(undefined), false);
 });

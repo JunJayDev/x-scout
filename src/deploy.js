@@ -13,7 +13,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { configDir } from "./config.js";
+import { configDir, isLoopbackUrl } from "./config.js";
 import { InputError, sleep } from "./util.js";
 import { parseArgv } from "./cli.js";
 
@@ -148,7 +148,12 @@ export async function deploy(argv, env, out) {
     return;
   }
 
-  const xaiKey = flags["no-search"] ? "" : env.XAI_API_KEY || "";
+  // A Worker on Cloudflare cannot reach a proxy on this machine, so search stays off there.
+  const localProxy = !flags["no-search"] && env.XAI_API_KEY && isLoopbackUrl(env.XAI_API_BASE);
+  if (localProxy) {
+    out(`x_search stays off on the Worker: your Grok endpoint ${env.XAI_API_BASE} is on this machine, which Cloudflare cannot reach. Run the proxy at a public https:// address and set it with x-scout setup to search from chat apps.`);
+  }
+  const xaiKey = flags["no-search"] || localProxy ? "" : env.XAI_API_KEY || "";
   const token = flags.rotate || !state.token || state.name !== name ? randomBytes(24).toString("hex") : state.token;
   const dir = stateDir(env);
   mkdirSync(dir, { recursive: true, mode: 0o700 });

@@ -3,7 +3,7 @@
 
 import { ConfigError, InputError, SearchError, VERSION, makeContext } from "./util.js";
 import { callTool, listTools } from "./mcp.js";
-import { configPath, loadEnv, readConfigFile, writeConfigValue } from "./config.js";
+import { configPath, isAllowedApiBase, loadEnv, readConfigFile, writeConfigValue } from "./config.js";
 import { searchProvider } from "./search.js";
 
 const HELP = `x-scout ${VERSION}: read, search and judge X (Twitter) from any agent
@@ -148,7 +148,7 @@ export async function main(argv = process.argv.slice(2), out = (s) => process.st
       if (base === undefined && process.stdin.isTTY) {
         base = (await promptLine(`Grok endpoint: base URL of your Grok reverse proxy${saved ? ` (Enter keeps ${saved})` : ", or Enter for xAI's API"}: `)) || undefined;
       }
-      if (base !== undefined && base !== "" && !/^https:\/\/[^\s/]+/.test(base)) throw new InputError("--base-url must be an https:// URL, such as https://your-proxy.example/v1");
+      if (base !== undefined && base !== "" && !isAllowedApiBase(base)) throw new InputError("--base-url must be an https:// URL, such as https://your-proxy.example/v1, or http:// on this machine, such as http://127.0.0.1:8317/v1");
       const endpoint = base !== undefined ? base : saved;
       const key = process.stdin.isTTY
         ? await promptHidden(endpoint ? `API key for ${new URL(endpoint).host} (empty to skip x_search): ` : "xAI API key from https://console.x.ai (empty to skip x_search): ")

@@ -28,6 +28,22 @@ export function readConfigFile(path) {
   return out;
 }
 
+/** True for an http(s) URL on this machine (localhost, 127.x.x.x, ::1). */
+export function isLoopbackUrl(value) {
+  let host;
+  try { host = new URL(value).hostname; } catch { return false; }
+  return host === "localhost" || host.endsWith(".localhost") || host === "[::1]" || /^127(\.\d{1,3}){3}$/.test(host);
+}
+
+/**
+ * A Grok endpoint must be https, except a proxy on this machine, which may be plain http
+ * (self-hosted proxies such as CLIProxyAPI listen on http://127.0.0.1 by default).
+ */
+export function isAllowedApiBase(value) {
+  if (/^https:\/\/[^\s/]+/.test(value)) return true;
+  return /^http:\/\/[^\s/]+/.test(value) && isLoopbackUrl(value);
+}
+
 /** process.env merged over the config file. */
 export function loadEnv(env = process.env) {
   const file = readConfigFile(configPath(env));
