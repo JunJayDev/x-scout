@@ -1,59 +1,47 @@
-# x-scout — An X (Twitter) MCP server, agent skill, and CLI for Claude, ChatGPT, and coding agents
+# x-scout — X (Twitter) MCP Server, Claude Connector, Agent Skill & CLI
 
-English | [简体中文](./README.zh-CN.md) · [Reference](./docs/reference.md) · [Skill](./skills/x-scout/SKILL.md) · [Install for Agents](./INSTALL.md)
+English | [简体中文](./README.zh-CN.md) · [Reference](./docs/reference.md) · [Agent Skill](./skills/x-scout/SKILL.md) · [Install for Agents](./INSTALL.md)
 
-Built-in web search barely touches X. Paste a tweet link or ask what people are saying about a launch ten minutes ago, and your assistant comes up empty.
+X blocks direct access from most AI assistants—when tested on 2026-12-04, the web fetchers built into Claude, ChatGPT, and Perplexity were all refused when opening an X post link that loaded normally in an ordinary browser. Your assistant cannot open an X link on its own, and standard web search misses what people on X are saying about something that launched an hour ago.
 
-`x-scout` gives Claude, ChatGPT, Claude Code, Codex, and Cursor real X data—the same live posts Grok sees:
+`x-scout` is a read-only X (Twitter) MCP server, Claude Code plugin, agent skill, and CLI for **Claude chat** (claude.ai, desktop, and phone), **ChatGPT**, **Claude Code**, **Codex**, **Cursor**, **VS Code**, and other MCP clients.
 
-- **Paste an X link** and your assistant reads the full post, the thread, the replies, or a long-form X Article without logging in.
-- **"What are people on X saying about this morning's launch?"** — searches X through xAI's Grok and comes back with original posts from the last few hours, each with author, timestamp, views, and link.
-- **"What has @handle posted this week?"** — reads any public profile's bio, recent posts, or account numbers on request.
+**Works in Claude chat and on your phone, not just in coding agents:** The author uses `x-scout` every day in regular Claude chat. One command (`npx -y github:JunJayDev/x-scout deploy`) puts your own server on Cloudflare's free plan. Add the custom connector once on claude.ai (or in ChatGPT developer mode) and it shows up in the Claude phone app too—so you can paste an X link into Claude on your phone and it reads the post on the spot.
 
-```text
-$ x-scout read https://x.com/karpathy/status/2039805659525644595
+- **Read tweets without login *(works right after install, no key or Grok needed)*** — paste any X link and your assistant opens the full post, thread, replies, or long-form X Article.
+- **"What has @handle posted this week?" *(works right after install, no key or Grok needed)*** — reads any profile's bio and recent posts (up to 1,000), or runs an account audit covering follower reach, posting pace, and top posts when asked.
+- **"What are people on X saying about this morning's launch?" *(one-time Grok connection)*** — searches X across multiple rounds through Grok and pulls the original posts with each author's full text, date, view count, and link. Until Grok is connected, the agent skill falls back to searching the web for `site:x.com` links and reading what it finds with `x_read`.
 
-[1] @karpathy · Andrej Karpathy · 2026-04-02 20:42Z
-https://x.com/karpathy/status/2039805659525644595
-22M views · 61k likes · 2.9k replies · 7.4k reposts · 2.2k quotes · 108k bookmarks
+## Why pair Grok with public readers?
 
-LLM Knowledge Bases
-...
-```
+Searching X through X's official API from Claude produces weak results. Grok can search X natively across several rounds, yet asking Grok directly only gives you Grok's paraphrase. The core idea of `x-scout` is to split the job: Grok finds and selects the relevant posts and hands back only their links, and `x-scout` loads the authors' actual posts for Claude or your assistant to read.
 
-It exposes three tools—`x_read`, `x_search`, and `x_audit`—and is strictly read-only: it never logs in to X and never likes, follows, replies, or posts. Reading tweets and profiles is free, needs no API key, and goes through public readers (FxTwitter, vxTwitter) and X's embed endpoint. Search uses your xAI API key so Grok finds the links and `x-scout` loads the original posts.
+| Method | How X is searched | What your assistant gets |
+|---|---|---|
+| Assistant web search / official X API | Single web or keyword query | Poor recall; misses active threads and recent posts |
+| Asking Grok directly | Multi-round native X search | Grok's paraphrase rather than the authors' own words |
+| **`x-scout`** | Grok picks the links + public readers fetch the posts | **Each author's full original text**, date, views, and link |
 
-## How it works
+### Three read-only tools
 
-Reading posts, threads, and profiles doesn't touch Grok at all. Search is a different problem: wiring Claude straight to X's official API produces terrible search results, while Grok—whatever its limits elsewhere—has native, multi-round access to X. `x-scout` splits the job so Grok filters the noise and Claude reads the actual posts.
+`x-scout` only reads public data. It never asks for your X password, never signs in to X, and never likes, follows, mutes, replies, or posts.
 
-When your assistant runs a search, `x-scout` calls xAI's Responses API (running Grok 4.5 to 4.7 at low reasoning effort) with Grok's built-in `x_search` tool. Grok starts with the core terms, looks at what comes back, and adapts its follow-up queries across up to five tool turns—using X search operators (Top or Latest), semantic search, user lookups, or thread pulls—and stops as soon as new hits start repeating old ones. It is prompted to favor detailed original posts, X Articles, first-hand accounts, and independent takes over news recaps, translations, and copied summaries.
+- **`x_read` *(ready out of the box, no key or Grok needed)*** — opens any X post, thread, reply chain, X Article, or profile with up to 1,000 recent posts without logging in, through public readers (FxTwitter, vxTwitter) and X's embed endpoint.
+- **`x_audit` *(ready out of the box, no key or Grok needed)*** — when asked to evaluate an account, reports its follower count, posting rate, median and top views on recent original posts, likes per 1,000 followers, save and reply frequency, share of posts with links or media, and top posts ranked by views and by saves.
+- **`x_search` *(needs a one-time Grok connection — see [Turn on X search](#turn-on-x-search))*** — searches X via xAI's Grok and returns the original posts with author, date, views, and link.
 
-Crucially, Grok only returns the links it picked, never a summary. `x-scout` then fetches up to 10 of those original posts in parallel through public readers within 8 seconds, giving Claude the author's uncut text along with the author, date, view count, and link rather than a Grok paraphrase.
+Every install option, tool parameter, cost, and limit is documented in [`docs/reference.md`](./docs/reference.md).
 
 ## Install
 
-Requires Node.js 18 or newer.
+Requires Node 18 or newer.
 
-### Claude app, claude.ai, mobile & ChatGPT (custom connector)
-
-`x-scout` isn't just for coding agents. One command deploys your own remote MCP server to Cloudflare Workers (the free plan is enough):
-
-```bash
-npx -y github:JunJayDev/x-scout deploy
-```
-
-A browser window opens once to sign in to Cloudflare, and the command prints your private connector URL:
-
-```text
-https://x-scout.<your-subdomain>.workers.dev/mcp/<token>
-```
-
-Add that URL in **claude.ai** under **Settings → Connectors → Add custom connector**, or in **ChatGPT** as a developer-mode connector. Connectors added on the web automatically show up in the Claude and ChatGPT phone apps.
+- **Using claude.ai, the Claude desktop or phone app, or ChatGPT?** Jump to **[Claude app, claude.ai, phone & ChatGPT](#claude-app-claudeai-phone--chatgpt-custom-connector)** to deploy your personal connector on Cloudflare's free plan.
+- **Using a coding agent?** Pick your client below.
 
 ### Claude Code
 
-Install the Claude Code plugin (includes both the MCP tools and the agent skill; prompts for an optional xAI API key and stores it in your system keychain):
+Install the plugin to get both the MCP tools and the agent skill. During install it asks for two optional values—your Grok endpoint and key—which you can leave blank and configure later with `setup`:
 
 ```text
 /plugin marketplace add JunJayDev/x-scout
@@ -68,7 +56,7 @@ codex mcp add x-scout -- npx -y github:JunJayDev/x-scout mcp
 
 ### Cursor, VS Code & other MCP clients
 
-Add a stdio server to your MCP configuration:
+Register a stdio server in your client's MCP settings:
 
 ```json
 {
@@ -87,40 +75,93 @@ Add a stdio server to your MCP configuration:
 npx skills add JunJayDev/x-scout -g
 ```
 
+### Claude app, claude.ai, phone & ChatGPT (custom connector)
+
+Deploy your own remote MCP server to Cloudflare (the free plan covers it):
+
+```bash
+npx -y github:JunJayDev/x-scout deploy
+```
+
+A browser tab opens once so you can sign in to Cloudflare, and the command prints your connector URL:
+
+```text
+https://x-scout.<your-subdomain>.workers.dev/mcp/<token>
+```
+
+Add that URL in **claude.ai** under **Settings → Connectors → Add custom connector**, or in **ChatGPT** as a developer-mode connector. Connectors added on the web appear in the phone apps automatically.
+
+### Your first prompt
+
+Check that everything works right away—both prompts below use `x_read` and need no Grok connection:
+
+```text
+Read https://x.com/karpathy/status/2039805659525644595 and summarize the post.
+```
+
+```text
+What has @jack posted recently?
+```
+
 ## Turn on X search
 
-Reading posts, threads, and profiles works without Grok. To enable search, connect `x-scout` to Grok using either an official xAI API key from [console.x.ai](https://console.x.ai) (xAI charges roughly $5 per 1,000 fetched posts, plus token usage) or a relay / reverse proxy that serves Grok over xAI's Responses API with the `x_search` tool enabled.
+`x_search` uses Grok in one of two ways:
 
-With an official xAI key, save it and test the connection:
+1. **The Grok included in your X subscription, behind a reverse proxy *(intended setup)*** — uses the Grok allowance you already pay for.
+2. **An official xAI API key from [console.x.ai](https://console.x.ai)** — works as soon as you create it, with no proxy to run.
+
+### Option 1: Your X subscription behind a reverse proxy
+
+- **What you need and what it costs:** A paid X subscription. Since October 2026, every paid tier of the X Subscription includes Grok, starting with Plus at $8/month (Premium $30, Super $100, Ultra $200), while legacy X Premium, Premium+, and SuperGrok plans keep their Grok access ([x.ai/pricing](https://x.ai/pricing)). Searches through a proxy draw from your subscription's weekly-refreshing Grok allowance at no extra cost. By comparison, an official xAI API key is billed per use—about $5 per 1,000 fetched posts plus tokens—even if you subscribe to X, because API usage does not come out of your subscription.
+- **How a reverse proxy works:** It is a small server that signs in with your Grok account (typically once in the browser via the official Grok CLI OAuth login, or with a `grok.com` session cookie) and serves it in xAI's Responses API format with Grok's `x_search` tool. `x-scout` only needs the proxy's base URL and whatever access key you set in the proxy. It uses `grok-4.7` by default; pass `--model <name>` to change it.
+- **Ways to run one:**
+  - **Self-hosted open-source proxies** (checked in their source code on 2026-12-04 to verify they serve the Responses API and handle `x_search`; not yet run live with `x-scout`):
+    - [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) — sign in to Grok with its `--xai-login` flag (browser OAuth) and set the client key under `api-keys` in its config. It listens on port `8317` by default, giving you the base URL `http://127.0.0.1:8317/v1`.
+    - [grok2api](https://github.com/chenyme/grok2api) — signs in with Grok OAuth or a `grok.com` session cookie and serves `/v1/responses`. Its notes mention that `grok-4.5` ignores search tools, so keep `x-scout`'s default `grok-4.7`.
+  - **A relay service:** Someone else runs the proxy and gives you a base URL and key, routing your searches through their server (`x-scout`'s author uses a relay).
+- **Local vs. public address:** `setup` accepts plain `http://` only for addresses on your own computer (`localhost`, `127.0.0.1`), which serves Claude Code, Codex, Cursor, and the Claude desktop app on that machine. Any other address must use `https://`. Because the Cloudflare connector for claude.ai, the phone apps, and ChatGPT runs on Cloudflare and cannot reach your computer, search there requires a public `https://` proxy address; when your endpoint is local, `deploy` leaves search off on the remote server and tells you.
+- **Risk:** xAI's [Terms of Service](https://x.ai/legal/terms-of-service) and [Acceptable Use Policy](https://x.ai/legal/acceptable-use-policy) forbid sharing account credentials and accessing its services through unauthorized automated means, and allow xAI to suspend an account at its sole discretion. Neither document names reverse proxies, so running one is your own call and your own risk. The official xAI API key carries no such risk.
+
+### Save and test your search connection
+
+Run `setup` to store your endpoint and key, then `doctor` to verify it. `setup` asks for the reverse proxy's base URL first (press **Enter** to use xAI's official API instead), followed by the key:
 
 ```bash
 npx -y github:JunJayDev/x-scout setup
 npx -y github:JunJayDev/x-scout doctor
 ```
 
-With a relay or reverse proxy, pass `--base-url` (and add `--model <name>` if your endpoint serves a model other than `grok-4.7`):
+Pass `--base-url` to skip the URL question when connecting a proxy:
 
 ```bash
-npx -y github:JunJayDev/x-scout setup --base-url https://your-relay.example/v1
+npx -y github:JunJayDev/x-scout setup --base-url https://your-proxy.example/v1
 npx -y github:JunJayDev/x-scout doctor
 ```
 
-If you deployed a remote connector, run `npx -y github:JunJayDev/x-scout deploy` again to push the configuration to it.
+If you deployed a Cloudflare Worker for claude.ai or ChatGPT, run `npx -y github:JunJayDev/x-scout deploy` again afterwards to push the search settings to your remote server.
+
+**What goes where:** `x-scout` sends only the search request to your Grok endpoint; it never asks for your X password and never logs in to X. The Claude Code plugin stores the URL and key in your system keychain. `setup` writes them to `~/.config/x-scout/config.env` (mode `600`, readable only by you). `deploy` uploads them as secrets to your own Cloudflare Worker. The `XAI_API_KEY` and `XAI_API_BASE` environment variables also work.
 
 ## CLI
 
-You can also use `x-scout` directly from the terminal:
+Run `x-scout` straight from your terminal:
 
 ```bash
 npx -y github:JunJayDev/x-scout read https://x.com/jack/status/20
 npx -y github:JunJayDev/x-scout read @jack --posts 10
-npx -y github:JunJayDev/x-scout search "bun 1.3 production"
+npx -y github:JunJayDev/x-scout search "Claude Code plugins"
 ```
+
+## How search works
+
+During `x_search`, Grok searches X on its own across at most five tool turns—combining keyword search with X's operators (Top or Latest), semantic search, user search, and thread lookups. It starts with core terms, runs follow-ups guided by what it finds, and stops early once new hits repeat earlier ones. It favors detailed original posts, X Articles, first-hand experience, and independent views over news recaps, translations, and copied summaries.
+
+Grok hands back only the links it selected, without a summary. `x-scout` then fetches up to 10 of those original posts in parallel through public readers within an 8-second window.
 
 ## Documentation & License
 
 - [`docs/reference.md`](./docs/reference.md) — every install option, tool parameter, cost, and limit
-- [`skills/x-scout/SKILL.md`](./skills/x-scout/SKILL.md) — the agent skill definition
-- [`INSTALL.md`](./INSTALL.md) — installation steps written for AI agents
+- [`skills/x-scout/SKILL.md`](./skills/x-scout/SKILL.md) — agent skill instructions and search policy
+- [`INSTALL.md`](./INSTALL.md) — install guide written for AI agents
 
 MIT License.
