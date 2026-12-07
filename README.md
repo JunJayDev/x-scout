@@ -101,6 +101,26 @@ Read https://x.com/karpathy/status/2039805659525644595 and summarize the post.
 What has @jack posted recently?
 ```
 
+### Tell your agent to use it
+
+Installing x-scout doesn't make your agent reach for it. Claude, ChatGPT and most other agents go to their built-in web search first, even when the question is about X. Fix that with one line in the instructions your agent reads before every chat:
+
+```text
+For anything on X (Twitter): reading a post, thread or profile, seeing what people say about a topic, or checking an account, use the x-scout tools (x_read, x_search, x_audit) instead of web search or fetching x.com.
+```
+
+Where the line goes:
+
+| Agent | Where |
+|---|---|
+| Claude app, claude.ai, phone | Settings → your instructions for Claude (personal preferences in older versions), or a project's instructions |
+| ChatGPT | Settings → Personalization → Custom instructions |
+| Claude Code | `CLAUDE.md` (`~/.claude/CLAUDE.md` covers every project) |
+| Codex | `AGENTS.md` (`~/.codex/AGENTS.md` covers every project) |
+| Cursor | Settings → Rules |
+
+Without the line, name it in the prompt: "Use x-scout to search X for …".
+
 ## Turn on X search
 
 `x_search` uses Grok in one of two ways:

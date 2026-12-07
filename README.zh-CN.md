@@ -101,6 +101,26 @@ Read https://x.com/karpathy/status/2039805659525644595 and summarize the post.
 What has @jack posted recently?
 ```
 
+### 让 agent 主动用它
+
+装好 x-scout，agent 也不会自己去用。Claude、ChatGPT 和大多数 agent 遇到问题先用自带的网页搜索，问的是 X 上的事也一样。办法是在 agent 每次对话前都会读的指令里加一句：
+
+```text
+凡是 X（Twitter）上的事，比如读帖子、长串或主页，看大家怎么谈一个话题，查一个账号，都用 x-scout 的工具（x_read、x_search、x_audit），不要用网页搜索，也不要直接打开 x.com。
+```
+
+这句加在哪：
+
+| Agent | 位置 |
+|---|---|
+| Claude 应用、claude.ai、手机 | 设置里给 Claude 的指令（旧版叫个人偏好，即“回复时应考虑的个人偏好”），或某个项目的指令 |
+| ChatGPT | 设置 → 个性化 → 自定义指令 |
+| Claude Code | `CLAUDE.md`（写在 `~/.claude/CLAUDE.md` 对所有项目生效） |
+| Codex | `AGENTS.md`（写在 `~/.codex/AGENTS.md` 对所有项目生效） |
+| Cursor | 设置 → Rules |
+
+没加这句时，就在指令里点名：“用 x-scout 在 X 上搜一下……”。
+
 ## 开启 X 搜索
 
 `x_search` 支持通过以下两种方式之一使用 Grok：
