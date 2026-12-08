@@ -103,10 +103,10 @@ What has @jack posted recently?
 
 ### 让 agent 主动用它
 
-装好 x-scout，agent 也不会自己去用。Claude、ChatGPT 和大多数 agent 遇到问题先用自带的网页搜索，问的是 X 上的事也一样。办法是在 agent 每次对话前都会读的指令里加一句：
+装好 x-scout，agent 也不会自己去用。问题需要最新信息时，Claude、ChatGPT 和大多数 agent 直接用自带的网页搜索，想不到去 X 上找。在 agent 每次对话前都会读的指令里加一句就行：
 
 ```text
-凡是 X（Twitter）上的事，比如读帖子、长串或主页，看大家怎么谈一个话题，查一个账号，都用 x-scout 的工具（x_read、x_search、x_audit），不要用网页搜索，也不要直接打开 x.com。
+需要最新信息时（新闻、新品发布、大家怎么看某件事），先用 x-scout 的 x_search 在 X 上搜，再用网页搜索。X 的链接和主页用 x_read 打开。
 ```
 
 这句加在哪：

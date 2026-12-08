@@ -103,10 +103,10 @@ What has @jack posted recently?
 
 ### Tell your agent to use it
 
-Installing x-scout doesn't make your agent reach for it. Claude, ChatGPT and most other agents go to their built-in web search first, even when the question is about X. Fix that with one line in the instructions your agent reads before every chat:
+Installing x-scout doesn't make your agent reach for it. When a question needs fresh information, Claude, ChatGPT and most other agents go straight to their built-in web search and never think of X. One line in the instructions your agent reads before every chat changes that:
 
 ```text
-For anything on X (Twitter): reading a post, thread or profile, seeing what people say about a topic, or checking an account, use the x-scout tools (x_read, x_search, x_audit) instead of web search or fetching x.com.
+When you need the latest information (news, launches, what people think of something), search X with x-scout's x_search first, before web search. Open X links and profiles with x_read.
 ```
 
 Where the line goes:
